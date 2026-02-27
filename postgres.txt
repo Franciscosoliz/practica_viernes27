@@ -1,0 +1,63 @@
+CREATE USER backend_user WITH PASSWORD 'admin123' NOSUPERUSER;
+CREATE DATABASE restaurant_db OWNER backend_user;
+
+\c restaurant_db
+
+ALTER SCHEMA public OWNER TO backend_user;
+GRANT ALL ON SCHEMA public TO backend_user;
+GRANT CREATE ON SCHEMA public TO backend_user;
+
+ALTER DEFAULT PRIVILEGES FOR USER backend_user IN SCHEMA public
+GRANT ALL ON TABLES TO backend_user;
+
+ALTER DEFAULT PRIVILEGES FOR USER backend_user IN SCHEMA public
+GRANT ALL ON SEQUENCES TO backend_user;
+
+ALTER DEFAULT PRIVILEGES FOR USER backend_user IN SCHEMA public
+GRANT ALL ON FUNCTIONS TO backend_user;
+
+**********************************
+Server [localhost]:
+Database [postgres]: restaurant_db
+Port [5432]:
+Username [postgres]: backend_user
+Contraseña para usuario backend_user:
+
+restaurant_db=> \dt
+
+restaurant_db=> \d restaurant_orders
+restaurant_db=> \d restaurant_tables
+
+****************************
+CREATE INDEX idx_orders_status ON restaurant_orders(status);
+
+CREATE VIEW vw_active_orders  AS 
+SELECT * FROM  public.restaurant_orders
+WHERE status IN ('PENDING','IN_PROGRESS');
+
+CREATE OR REPLACE FUNCTION fn_check_total()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.total <= 0 THEN
+        RAISE EXCEPTION 'Error: El número debe ser mayor a 0';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_validate_total
+BEFORE INSERT OR UPDATE ON public.restaurant_orders
+FOR EACH ROW
+EXECUTE FUNCTION fn_check_total();
+
+select * from public.restaurant_orders
+
+INSERT INTO public.restaurant_orders (table_id_id, items_summary, total, status, created_at)
+VALUES (1, 'Hacker', 5, 'PENDING', NOW());
+
+INSERT INTO public.restaurant_orders (table_id_id, items_summary, total, status, created_at)
+VALUES (1, 'Hacker', 5, 'PAID', NOW());
+
+EXPLAIN ANALYZE SELECT * FROM public.restaurant_orders  WHERE status = 'PENDING';
+
+SELECT * FROM vw_active_orders;
